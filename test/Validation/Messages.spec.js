@@ -42,6 +42,14 @@ describe('Messages', () => {
             expect(messages.get('testing', {testing: true})).to.equal('Are we testing? true');
         })
 
+        it('should accept a function as a message formatter', () => {
+            let formatter = (data) => `Custom: ${data.value}`;
+            messages.set('testing_fn', formatter);
+            expect(messages.get('testing_fn', {value: 42})).to.equal('Custom: 42');
+
+            messages.reset();
+        })
+
         it('should overwrite an existing message', () => {
             expect(messages.get('email')).to.equal('Must be a valid email address');
             messages.set('email', 'NOT VALID');

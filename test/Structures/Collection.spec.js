@@ -3,6 +3,7 @@ import axios from 'axios'
 import {assert, expect} from 'chai'
 import {Model, Collection} from '../../src/index.js'
 import {email, string} from '../../src/Validation/index.js'
+import ValidationError from '../../src/Errors/ValidationError.js'
 import _ from 'lodash';
 
 moxios.delay = 1;
@@ -714,6 +715,38 @@ describe('Collection', () => {
             let f = c.filter('value');
 
             expect(f.models).to.deep.equal([m2, m3]);
+        })
+    })
+
+    describe('where', () => {
+        it('should filter models using a callable predicate', () => {
+            let c = new Collection();
+
+            let m1 = c.add({id: 1, active: true});
+            let m2 = c.add({id: 2, active: false});
+            let m3 = c.add({id: 3, active: true});
+
+            let result = c.where((model) => model.active);
+            expect(result).to.deep.equal([m1, m3]);
+        })
+
+        it('should filter models using an object predicate', () => {
+            let c = new Collection();
+
+            let m1 = c.add({id: 1, status: 'active'});
+            let m2 = c.add({id: 2, status: 'inactive'});
+            let m3 = c.add({id: 3, status: 'active'});
+
+            let result = c.where({status: 'active'});
+            expect(result).to.deep.equal([m1, m3]);
+        })
+
+        it('should return an empty array when no models match', () => {
+            let c = new Collection();
+            c.add({id: 1});
+
+            let result = c.where({id: 999});
+            expect(result).to.deep.equal([]);
         })
     })
 
@@ -1991,6 +2024,27 @@ describe('Collection', () => {
             c.add(m);
 
             c.save().catch((error) => {
+                done();
+            });
+        })
+
+        it('should re-throw non-ValidationError from async onSave', (done) => {
+            let c = new class extends Collection {
+                routes() { return {save: '/save'}}
+            }
+
+            let m = new class extends Model {
+                onSave() {
+                    return Promise.reject(new Error('Database error'));
+                }
+            }
+
+            c.add(m);
+
+            c.save().catch((error) => {
+                expect(error).to.be.an.instanceof(Error);
+                expect(error.message).to.equal('Database error');
+                expect(error).to.not.be.an.instanceof(ValidationError);
                 done();
             });
         })

@@ -271,6 +271,19 @@ describe('Rules', () => {
             pass($.dateformat('T'),  1504856445954);
         })
 
+        it('should pass for a matching unix seconds timestamp format', () => {
+            pass($.dateformat('t'), '1504856445');
+            pass($.dateformat('t'),  1504856445);
+        })
+
+        it('should fail for invalid unix seconds timestamp values', () => {
+            fail($.dateformat('t'), 'not-a-timestamp');
+            fail($.dateformat('t'), -1);
+            fail($.dateformat('t'), 0);
+            fail($.dateformat('t'), NaN);
+            fail($.dateformat('t'), Infinity);
+        })
+
         it('should fail for a valid date that does not use the exact format', () => {
             fail($.dateformat('MM-dd-yyyy'), '12/25/1995');
         })

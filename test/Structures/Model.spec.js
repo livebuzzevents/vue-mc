@@ -2,6 +2,7 @@ import moxios from 'moxios'
 import axios from 'axios'
 import {assert, expect} from 'chai'
 import {Model, Collection} from '../../src/index.js'
+import {autobind} from '../../src/utils.js'
 import ValidationError  from '../../src/Errors/ValidationError.js'
 import _ from 'lodash';
 import * as util from 'util';
@@ -58,6 +59,20 @@ describe('Model', () => {
 
             let m = new M();
             done();
+        })
+
+        it('should handle a prototype chain that ends without Object', () => {
+            class NullProto {
+                greet() { return 'hello'; }
+            }
+            Object.setPrototypeOf(NullProto.prototype, null);
+
+            let instance = new NullProto();
+            autobind(instance);
+
+            // The bound method should still work
+            let greet = instance.greet;
+            expect(greet()).to.equal('hello');
         })
     })
 
@@ -3010,6 +3025,122 @@ describe('Model', () => {
     describe('toJSON', () => {
         it('should return the model\'s attributes by default', () => {
             let m = new Model();
+        })
+    })
+
+    describe('clone', () => {
+        it('should create a copy with the same attributes', () => {
+            let col = new Collection();
+            let m = col.add({a: 1, b: 'hello'});
+            let c = m.clone();
+
+            expect(c.a).to.equal(1);
+            expect(c.b).to.equal('hello');
+        })
+
+        it('should not share attribute references with the original', () => {
+            let col = new Collection();
+            let m = col.add({a: 1});
+            let c = m.clone();
+
+            c.a = 2;
+            expect(m.a).to.equal(1);
+        })
+
+        it('should deep copy array attributes', () => {
+            let M = class extends Model {
+                defaults() { return {items: [1, 2, 3]} }
+            }
+
+            let col = new Collection();
+            let m = new M({}, col);
+            let c = m.clone();
+
+            c.items.push(4);
+            expect(m.items).to.deep.equal([1, 2, 3]);
+            expect(c.items).to.deep.equal([1, 2, 3, 4]);
+        })
+
+        it('should deep copy plain object attributes', () => {
+            let M = class extends Model {
+                defaults() { return {meta: {x: 1, y: 2}} }
+            }
+
+            let col = new Collection();
+            let m = new M({}, col);
+            let c = m.clone();
+
+            c.meta.x = 99;
+            expect(m.meta.x).to.equal(1);
+            expect(c.meta.x).to.equal(99);
+        })
+
+        it('should clone cloneable object attributes', () => {
+            class Cloneable {
+                constructor(val) { this.val = val; }
+                clone() { return new Cloneable(this.val); }
+            }
+
+            let col = new Collection();
+            let m = col.add({item: new Cloneable(42)});
+            let c = m.clone();
+
+            expect(c.item).to.not.equal(m.item);
+            expect(c.item.val).to.equal(42);
+            expect(c.item).to.be.an.instanceof(Cloneable);
+        })
+
+        it('should belong to the same collections as the original', () => {
+            let col = new Collection();
+            let m = new Model({a: 1}, col);
+            let cl = m.clone();
+
+            expect(cl.collections).to.deep.equal(m.collections);
+        })
+
+        it('should preserve options from the original', () => {
+            let col = new Collection();
+            let m = new Model({}, col, {
+                methods: { patch: 'PUT' }
+            });
+
+            let c = m.clone();
+            expect(c.getOption('methods.patch')).to.equal('PUT');
+        })
+    })
+
+    describe('assign', () => {
+        it('should shallow copy arrays instead of merging them', () => {
+            let M = class extends Model {
+                defaults() { return {tags: ['a', 'b']} }
+            }
+
+            let m = new M({tags: ['x']});
+            expect(m.tags).to.deep.equal(['x']);
+        })
+
+        it('should not share array references with the input', () => {
+            let M = class extends Model {
+                defaults() { return {tags: []} }
+            }
+
+            let input = ['a', 'b'];
+            let m = new M({tags: input});
+
+            input.push('c');
+            expect(m.tags).to.deep.equal(['a', 'b']);
+        })
+    })
+
+    describe('getRouteReplacements', () => {
+        it('should support a string route parameter pattern', () => {
+            let M = class extends Model {
+                routes() { return {'fetch': 'http://example.com/:id'} }
+                getRouteParameterPattern() { return ':([a-z]+)' }
+            }
+
+            let m = new M({id: 5});
+            expect(m.getFetchURL()).to.equal('http://example.com/5');
         })
     })
 })

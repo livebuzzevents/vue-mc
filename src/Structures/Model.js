@@ -153,13 +153,15 @@ class Model extends Base {
         let clone = new (this.constructor)();
 
         // Make sure that the clone belongs to the same collections.
-        clone.registerCollection(this._collections);
+        clone.registerCollection(_.values(this._collections));
 
         // Make sure that the clone has the same existing options.
         clone.setOptions(this.getOptions());
 
+        // Use set() so that property accessors are registered for all
+        // cloned attributes, not just those defined in defaults().
+        clone.set(attributes);
         clone['_reference'] = reference;
-        clone['_attributes'] = attributes;
 
         return clone;
     }
